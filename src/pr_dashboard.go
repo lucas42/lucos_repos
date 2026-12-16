@@ -105,6 +105,7 @@ type ghReviewUser struct {
 // PRSweeper periodically fetches open PRs for all repos.
 type PRSweeper struct {
 	githubAuth      *GitHubAuthClient
+	db              *DB
 	githubOrg       string
 	githubAPIBase   string
 	sweepInterval   time.Duration
@@ -115,9 +116,15 @@ type PRSweeper struct {
 }
 
 // NewPRSweeper creates a new PRSweeper.
-func NewPRSweeper(githubAuth *GitHubAuthClient) *PRSweeper {
+func NewPRSweeper(githubAuth *GitHubAuthClient, db *DB) *PRSweeper {
+	data, err := db.LoadPRSweep()
+	if err != nil {
+		slog.Warn("Failed to load previous PR sweep result", "error", err)
+	}
 	return &PRSweeper{
 		githubAuth:    githubAuth,
+		db:            db,
+		data:          data,
 		githubOrg:     "lucas42",
 		githubAPIBase: githubAPIBaseURL,
 		sweepInterval: 6 * time.Hour,
@@ -201,13 +208,20 @@ func (p *PRSweeper) runSweep() {
 		return staleDependabotPRs[i].CreatedAt.Before(staleDependabotPRs[j].CreatedAt)
 	})
 
-	p.mu.Lock()
-	p.data = PRDashboardData{
+	data := PRDashboardData{
 		Repos:              results,
 		LastFetchAt:        time.Now(),
 		StaleDependabotPRs: staleDependabotPRs,
 	}
+	p.mu.Lock()
+	p.data = data
 	p.mu.Unlock()
+
+	if p.db != nil {
+		if err := p.db.SavePRSweep(data); err != nil {
+			slog.Error("PR sweep: failed to persist result", "error", err)
+		}
+	}
 
 	slog.Info("PR sweep completed", "repos_with_prs", len(results), "stale_dependabot_prs", len(staleDependabotPRs), "duration", time.Since(start))
 }

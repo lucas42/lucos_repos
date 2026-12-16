@@ -134,7 +134,7 @@ func main() {
 	sweeper.c4WriteAuth = c4WriteAuth
 	sweeper.Start()
 
-	prSweeper := NewPRSweeper(githubAuth)
+	prSweeper := NewPRSweeper(githubAuth, db)
 	prSweeper.Start()
 
 	mux := http.NewServeMux()
@@ -175,28 +175,8 @@ func main() {
 		}
 
 
-		// Report stale unmerged Dependabot PRs.
 		prData := prSweeper.Data()
-		staleDependabotCheck := Check{
-			TechDetail: fmt.Sprintf("Checks whether any Dependabot PRs have been open for more than %.0f hours without being merged", staleDependabotThreshold.Hours()),
-		}
-		if prData.LastFetchAt.IsZero() {
-			staleDependabotCheck.OK = true
-			staleDependabotCheck.Debug = "No PR sweep has completed yet"
-		} else if len(prData.StaleDependabotPRs) == 0 {
-			staleDependabotCheck.OK = true
-			staleDependabotCheck.Debug = "No stale Dependabot PRs found"
-		} else {
-			staleDependabotCheck.OK = false
-			oldest := prData.StaleDependabotPRs[0]
-			staleDependabotCheck.Debug = fmt.Sprintf(
-				"%d unmerged Dependabot PR(s) open for more than %.0fh; oldest: %s#%d (open since %s)",
-				len(prData.StaleDependabotPRs),
-				staleDependabotThreshold.Hours(),
-				oldest.Repo, oldest.Number,
-				oldest.CreatedAt.UTC().Format(time.RFC3339),
-			)
-		}
+		staleDependabotCheck := newStaleDependabotCheck(prData)
 
 		// Compute seconds since last audit sweep for the metrics field.
 		completedAt, _ := sweeper.Status()
@@ -268,4 +248,28 @@ func main() {
 		slog.Error("Server failed", "error", err)
 		os.Exit(1)
 	}
+}
+
+// newStaleDependabotCheck builds the stale-dependabot-prs check from the last completed PR sweep.
+func newStaleDependabotCheck(prData PRDashboardData) Check {
+	check := Check{
+		TechDetail: fmt.Sprintf("Checks whether any Dependabot PRs have been open for more than %.0f hours without being merged", staleDependabotThreshold.Hours()),
+	}
+	if prData.LastFetchAt.IsZero() {
+		check.OK = true
+		check.Debug = "No PR sweep has completed yet"
+	} else if len(prData.StaleDependabotPRs) == 0 {
+		check.OK = true
+		check.Debug = "No stale Dependabot PRs found"
+	} else {
+		oldest := prData.StaleDependabotPRs[0]
+		check.Debug = fmt.Sprintf(
+			"%d unmerged Dependabot PR(s) open for more than %.0fh; oldest: %s#%d (open since %s)",
+			len(prData.StaleDependabotPRs),
+			staleDependabotThreshold.Hours(),
+			oldest.Repo, oldest.Number,
+			oldest.CreatedAt.UTC().Format(time.RFC3339),
+		)
+	}
+	return check
 }
