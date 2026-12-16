@@ -2,6 +2,8 @@ package main
 
 import (
 	"database/sql"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -81,6 +83,11 @@ func (db *DB) createSchema() error {
 		PRIMARY KEY (repo, convention),
 		FOREIGN KEY (repo) REFERENCES repos(name),
 		FOREIGN KEY (convention) REFERENCES conventions(id)
+	);
+
+	CREATE TABLE IF NOT EXISTS pr_sweep (
+		id    INTEGER PRIMARY KEY CHECK (id = 1),
+		data  TEXT NOT NULL
 	);
 	`
 
@@ -178,6 +185,39 @@ func (db *DB) DeleteStaleFindings(cutoff time.Time) error {
 		slog.Info("Deleted stale findings", "count", n)
 	}
 	return nil
+}
+
+// SavePRSweep replaces the stored result of the last completed PR sweep.
+func (db *DB) SavePRSweep(data PRDashboardData) error {
+	encoded, err := json.Marshal(data)
+	if err != nil {
+		return fmt.Errorf("failed to encode PR sweep result: %w", err)
+	}
+	if _, err := db.conn.Exec(
+		`INSERT INTO pr_sweep (id, data) VALUES (1, ?)
+		 ON CONFLICT(id) DO UPDATE SET data = excluded.data`,
+		string(encoded),
+	); err != nil {
+		return fmt.Errorf("failed to save PR sweep result: %w", err)
+	}
+	return nil
+}
+
+// LoadPRSweep returns the last completed PR sweep's result, or a zero value if none is stored.
+func (db *DB) LoadPRSweep() (PRDashboardData, error) {
+	var encoded string
+	err := db.conn.QueryRow(`SELECT data FROM pr_sweep WHERE id = 1`).Scan(&encoded)
+	if errors.Is(err, sql.ErrNoRows) {
+		return PRDashboardData{}, nil
+	}
+	if err != nil {
+		return PRDashboardData{}, fmt.Errorf("failed to query PR sweep result: %w", err)
+	}
+	var data PRDashboardData
+	if err := json.Unmarshal([]byte(encoded), &data); err != nil {
+		return PRDashboardData{}, fmt.Errorf("failed to decode PR sweep result: %w", err)
+	}
+	return data, nil
 }
 
 // nullableString converts an empty string to nil (stored as NULL in SQLite).
