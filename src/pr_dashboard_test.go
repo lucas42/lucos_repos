@@ -225,7 +225,10 @@ func TestFetchRepoPRCounts_NoStaleDependabot(t *testing.T) {
 	defer server.Close()
 
 	p := &PRSweeper{githubAPIBase: server.URL}
-	counts, stale := p.fetchRepoPRCounts("fake", "lucas42/test_repo")
+	counts, stale, err := p.fetchRepoPRCounts("fake", "lucas42/test_repo")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if counts.Total != 1 {
 		t.Errorf("expected 1 total PR, got %d", counts.Total)
 	}
@@ -258,7 +261,10 @@ func TestFetchRepoPRCounts_StaleDependabotDetected(t *testing.T) {
 	defer server.Close()
 
 	p := &PRSweeper{githubAPIBase: server.URL}
-	counts, stale := p.fetchRepoPRCounts("fake", "lucas42/test_repo")
+	counts, stale, err := p.fetchRepoPRCounts("fake", "lucas42/test_repo")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if counts.Total != 1 {
 		t.Errorf("expected 1 total PR, got %d", counts.Total)
 	}
@@ -297,7 +303,10 @@ func TestFetchRepoPRCounts_NonDependabotNotFlagged(t *testing.T) {
 	defer server.Close()
 
 	p := &PRSweeper{githubAPIBase: server.URL}
-	_, stale := p.fetchRepoPRCounts("fake", "lucas42/test_repo")
+	_, stale, err := p.fetchRepoPRCounts("fake", "lucas42/test_repo")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(stale) != 0 {
 		t.Errorf("expected no stale Dependabot PRs for a non-Dependabot author, got %d", len(stale))
 	}

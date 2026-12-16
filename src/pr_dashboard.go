@@ -51,6 +51,23 @@ type PRDashboardData struct {
 	StaleDependabotPRs  []StaleDependabotPR `json:"stale_dependabot_prs,omitempty"`
 }
 
+// forRepo returns the counts and stale Dependabot PRs recorded for a single repo.
+func (d PRDashboardData) forRepo(repoName string) (RepoPRCounts, []StaleDependabotPR) {
+	counts := RepoPRCounts{RepoName: repoName}
+	for _, r := range d.Repos {
+		if r.RepoName == repoName {
+			counts = r
+		}
+	}
+	var stale []StaleDependabotPR
+	for _, pr := range d.StaleDependabotPRs {
+		if pr.Repo == repoName {
+			stale = append(stale, pr)
+		}
+	}
+	return counts, stale
+}
+
 // staleDependabotThreshold is how long a Dependabot PR must be open before
 // it is considered stale and reported as a health signal failure.
 const staleDependabotThreshold = 6 * time.Hour
@@ -192,7 +209,11 @@ func (p *PRSweeper) runSweep() {
 		if repo.Archived || repo.Fork {
 			continue
 		}
-		counts, stale := p.fetchRepoPRCounts(token, repo.FullName)
+		counts, stale, err := p.fetchRepoPRCounts(token, repo.FullName)
+		if err != nil {
+			slog.Warn("PR sweep: failed to list PRs, keeping previous result for repo", "repo", repo.FullName, "error", err)
+			counts, stale = p.Data().forRepo(repo.FullName)
+		}
 		if counts.Total > 0 {
 			results = append(results, counts)
 		}
@@ -250,7 +271,7 @@ func (p *PRSweeper) fetchAllRepos(token string) ([]gitHubRepo, error) {
 	return allRepos, nil
 }
 
-func (p *PRSweeper) fetchRepoPRCounts(token, repoName string) (RepoPRCounts, []StaleDependabotPR) {
+func (p *PRSweeper) fetchRepoPRCounts(token, repoName string) (RepoPRCounts, []StaleDependabotPR, error) {
 	counts := RepoPRCounts{RepoName: repoName}
 	var stalePRs []StaleDependabotPR
 
@@ -262,14 +283,12 @@ func (p *PRSweeper) fetchRepoPRCounts(token, repoName string) (RepoPRCounts, []S
 		url := fmt.Sprintf("%s/repos/%s/pulls?state=open&per_page=%d&page=%d", p.githubAPIBase, repoName, perPage, page)
 		body, err := p.githubGet(token, url)
 		if err != nil {
-			slog.Warn("PR sweep: failed to fetch PRs", "repo", repoName, "page", page, "error", err)
-			return counts, stalePRs
+			return counts, nil, fmt.Errorf("failed to fetch PRs page %d: %w", page, err)
 		}
 
 		var pagePRs []ghPR
 		if err := json.Unmarshal(body, &pagePRs); err != nil {
-			slog.Warn("PR sweep: failed to decode PRs", "repo", repoName, "error", err)
-			return counts, stalePRs
+			return counts, nil, fmt.Errorf("failed to decode PRs page %d: %w", page, err)
 		}
 		prs = append(prs, pagePRs...)
 		if len(pagePRs) < perPage {
@@ -307,7 +326,7 @@ func (p *PRSweeper) fetchRepoPRCounts(token, repoName string) (RepoPRCounts, []S
 		}
 	}
 
-	return counts, stalePRs
+	return counts, stalePRs, nil
 }
 
 func (p *PRSweeper) classifyPR(token, repoName string, prNumber int) PRState {
