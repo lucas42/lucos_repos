@@ -6,7 +6,7 @@ Regenerate with `go run ./src conventions > docs/conventions.md`. `TestConventio
 
 Documentation elsewhere (e.g. the `lucos_claude_config` reference docs) should **link to this catalogue for enforced rules rather than paraphrasing them** — see lucos_repos ADR-0007 for why.
 
-There are **28** registered conventions.
+There are **29** registered conventions.
 
 ---
 
@@ -401,6 +401,27 @@ updates:
       major:
         update-types: [major]
 ```
+
+---
+
+## `dependabot-updates-flowing`
+
+Every entry in .github/dependabot.yml is actually producing updates: not stalled (repeated failed runs and no PRs) and not silently absent from the schedule
+
+- **Applies to:** all repo types
+
+**Why this matters**
+
+A repo whose Dependabot updates have silently stopped can't receive security fixes, and nothing else tells us. A failed run alone isn't a signal: healthy repos routinely have failed scheduled runs (one package that can't be updated) while their other updates merge daily. What distinguishes "one package can't update" from "nothing can update" is whether a pull request came out. An entry is stalled when its last 3 scheduled runs all failed and no Dependabot PR has been opened for it since the oldest of them started. An entry is also unhealthy if it has had no scheduled run at all within twice its interval plus a day (e.g. invalid config or Dependabot paused), which a runs-only check would pass vacuously. If the check could not read the runs (e.g. a private repo the audit App can't see), it reports an error rather than a pass.
+
+**Suggested fix**
+
+Open the repo's Insights → Dependency graph → Dependabot tab and read the failing run's log for the entry named in the failure detail. Causes seen so far:
+
+- **Tooling-version mismatch inherited from the repo.** Dependabot picks up versions from files like `.nvmrc`; a stale one (e.g. Node 21 while the Dockerfile is on Node 26) makes the updater crash. Update the stale file. (A guard for this latent cause is tracked in lucas42/lucos_repos#562.)
+- **An entry pointing at a directory with no manifest** (e.g. a `docker` entry in a repo with no Dockerfile, failing with `dependency_file_not_found`). Delete the entry from `.github/dependabot.yml`.
+
+For "no scheduled run" failures, check that `.github/dependabot.yml` is valid and that Dependabot isn't paused for the repo.
 
 ---
 
