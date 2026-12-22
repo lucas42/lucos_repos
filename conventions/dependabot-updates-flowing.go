@@ -272,6 +272,9 @@ func init() {
 			"- **Tooling-version mismatch inherited from the repo.** Dependabot picks up versions from files like `.nvmrc`; a stale one (e.g. Node 21 while the Dockerfile is on Node 26) makes the updater crash. Update the stale file. (A guard for this latent cause is tracked in lucas42/lucos_repos#562.)\n" +
 			"- **An entry pointing at a directory with no manifest** (e.g. a `docker` entry in a repo with no Dockerfile, failing with `dependency_file_not_found`). Delete the entry from `.github/dependabot.yml`.\n\n" +
 			"For \"no scheduled run\" failures, check that `.github/dependabot.yml` is valid and that Dependabot isn't paused for the repo.",
+		// Judges Dependabot's run history, which reflects main's config: a PR can't have affected it,
+		// and a newly added entry has no run yet.
+		ScheduledOnly: true,
 		Check: func(repo RepoContext) ConventionResult {
 			base := repo.GitHubBaseURL
 			if base == "" {

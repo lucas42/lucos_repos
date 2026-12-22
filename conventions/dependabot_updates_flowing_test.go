@@ -174,3 +174,16 @@ func TestDependabotUpdatesFlowingDirectoryAttribution(t *testing.T) {
 		t.Fatalf("expected pass, got %q", res.Detail)
 	}
 }
+
+// A newly added entry has had no scheduled run, so running this on a PR would fail the PR which adds it.
+func TestDependabotUpdatesFlowingIsScheduledOnly(t *testing.T) {
+	for _, c := range All() {
+		if c.ID == "dependabot-updates-flowing" {
+			if !c.ScheduledOnly {
+				t.Error("should be ScheduledOnly")
+			}
+			return
+		}
+	}
+	t.Fatal("convention dependabot-updates-flowing not registered")
+}
