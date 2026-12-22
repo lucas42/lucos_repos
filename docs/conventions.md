@@ -6,7 +6,7 @@ Regenerate with `go run ./src conventions > docs/conventions.md`. `TestConventio
 
 Documentation elsewhere (e.g. the `lucos_claude_config` reference docs) should **link to this catalogue for enforced rules rather than paraphrasing them** — see lucos_repos ADR-0007 for why.
 
-There are **29** registered conventions.
+There are **30** registered conventions.
 
 ---
 
@@ -665,6 +665,22 @@ If an infrastructure-only repo (Dockerfile, shell, config, etc.) carries a requi
 **Suggested fix**
 
 Remove the stale `Analyze (X)` required status check from the branch protection rules for `main`. Go to Settings → Branches → Branch protection rules → Edit the rule for `main`, then delete the offending check from the "Require status checks to pass before merging" list. See ADR-0005 (docs/adr/0005-codeql-policy-by-repo-class.md) for the full policy context.
+
+---
+
+## `node-version-pins-consistent`
+
+Node version pins (`.nvmrc`, CircleCI Node images) match the Node major shipped by the repo's Dockerfiles, which must agree with each other
+
+- **Applies to:** all repo types
+
+**Why this matters**
+
+Dependabot's npm updater picks its Node version from `.nvmrc`. In lucos_loganne a stale `.nvmrc` (Node 21, while the Dockerfile ran 26) crashed the updater and silently stopped all npm updates for about 10 days. CI images which drift from the Dockerfile test on a runtime that isn't the one shipped.
+
+**Suggested fix**
+
+Set every `.nvmrc` and every `cimg/node:` / `node:` image in `.circleci/config.yml` to the same major as the `FROM node:` lines in the repo's Dockerfiles. If the Dockerfiles themselves disagree, move them to a single major first.
 
 ---
 

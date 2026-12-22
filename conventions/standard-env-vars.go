@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	neturl "net/url"
 	"path/filepath"
 	"strings"
 
@@ -105,9 +106,13 @@ func GitHubRepoTree(baseURL, token, repo string, client *http.Client) (*gitTreeR
 	return GitHubRepoTreeFromBase(baseURL, token, repo, client)
 }
 
-// GitHubRepoTreeFromBase fetches the recursive tree using HEAD.
-func GitHubRepoTreeFromBase(baseURL, token, repo string, client *http.Client) (*gitTreeResponse, error) {
-	url := fmt.Sprintf("%s/repos/%s/git/trees/HEAD?recursive=1", baseURL, repo)
+// GitHubRepoTreeFromBase fetches the recursive tree at ref, or HEAD if unset.
+func GitHubRepoTreeFromBase(baseURL, token, repo string, client *http.Client, ref ...string) (*gitTreeResponse, error) {
+	treeish := "HEAD"
+	if len(ref) > 0 && ref[0] != "" {
+		treeish = neturl.PathEscape(ref[0])
+	}
+	url := fmt.Sprintf("%s/repos/%s/git/trees/%s?recursive=1", baseURL, repo, treeish)
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to build tree request: %w", err)
@@ -125,6 +130,10 @@ func GitHubRepoTreeFromBase(baseURL, token, repo string, client *http.Client) (*
 		resp.Body.Close()
 	}()
 
+	// GitHub returns 409 for a repo with no commits.
+	if resp.StatusCode == http.StatusConflict {
+		return &gitTreeResponse{}, nil
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("unexpected GitHub tree API status %d for %s", resp.StatusCode, repo)
 	}
