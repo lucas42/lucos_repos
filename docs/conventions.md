@@ -6,7 +6,7 @@ Regenerate with `go run ./src conventions > docs/conventions.md`. `TestConventio
 
 Documentation elsewhere (e.g. the `lucos_claude_config` reference docs) should **link to this catalogue for enforced rules rather than paraphrasing them** — see lucos_repos ADR-0007 for why.
 
-There are **30** registered conventions.
+There are **31** registered conventions.
 
 ---
 
@@ -626,6 +626,22 @@ All lucos repos with meaningful application code should have a CodeQL analysis w
 **Suggested fix**
 
 Add a `.github/workflows/codeql-analysis.yml` file to the repository. Use the GitHub-provided CodeQL starter workflow as a base, configuring it for the languages used in the repo.
+
+---
+
+## `has-required-status-check`
+
+System repositories require at least one status check on main
+
+- **Applies to:** system
+
+**Why this matters**
+
+With no required checks, a Dependabot PR merges as soon as it opens, before any tests have finished (lucas42/.github#77 keeps that behaviour for repos with no CI on PRs). On a system, that ships untested updates.
+
+**Suggested fix**
+
+In Settings → Branches → the protection rule for `main`, require the checks which already run on the repo's PRs. If none do, add CI for PRs first.
 
 ---
 
