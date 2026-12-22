@@ -583,7 +583,7 @@ The `:-latest` default means `docker compose up` still works locally without set
 
 ## `dockerfile-installs-committed-dependencies`
 
-Every Dockerfile built by docker-compose installs exactly the committed dependencies: `pipenv sync`, not `pipenv install`; `npm ci`, not `npm install`
+Every Dockerfile built by a non-test docker-compose service installs exactly the committed dependencies: `pipenv sync`, not `pipenv install`; `npm ci`, not `npm install`
 
 - **Applies to:** all repo types
 
@@ -595,7 +595,7 @@ Every Dockerfile built by docker-compose installs exactly the committed dependen
 
 Replace `pipenv install` with `pipenv sync` (`pipenv sync --dev` in test stages), and `npm install` with `npm ci`. Both need a committed lockfile which the Dockerfile copies in first. If there's no `package-lock.json`, generate and commit one.
 
-Global tool installs (`npm install -g`) are allowed. Dockerfiles which no `docker-compose.yml` service builds aren't checked.
+Global tool installs (`npm install -g`) are allowed. Not checked: Dockerfiles built only by test-profile services, or by no `docker-compose.yml` service; commands inside `RUN <<EOF` heredocs; and package managers other than pipenv and npm.
 
 ---
 
@@ -737,7 +737,7 @@ Set every `.nvmrc` and every `cimg/node:` / `node:` image in `.circleci/config.y
 
 ## `pipfile-lock-satisfies-pipfile`
 
-Every `Pipfile.lock` satisfies the constraints in its `Pipfile`
+Every `Pipfile.lock` satisfies the package names, versions and extras in its `Pipfile`
 
 - **Applies to:** all repo types
 
@@ -748,6 +748,8 @@ Every `Pipfile.lock` satisfies the constraints in its `Pipfile`
 **Suggested fix**
 
 Re-lock with `pipenv lock` and commit the updated `Pipfile.lock`.
+
+Not checked: a `Pipfile` with no `Pipfile.lock`; `Pipfile`s under `node_modules`, `vendor`, `test`, `tests`, `testdata`, `fixtures` directories; and the version of any package with no version constraint or no locked version (such as git or path dependencies).
 
 ---
 

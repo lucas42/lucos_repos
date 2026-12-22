@@ -22,7 +22,8 @@ type pipfile struct {
 }
 
 type lockedPackage struct {
-	Version string `json:"version"`
+	Version string   `json:"version"`
+	Extras  []string `json:"extras"`
 }
 
 type pipfileLock struct {
@@ -48,6 +49,24 @@ func declaredSpecifier(value interface{}) string {
 		return ""
 	}
 	return specifier
+}
+
+// missingExtras returns the extras a Pipfile entry declares which the locked
+// package wasn't locked with.
+func missingExtras(value interface{}, locked []string) []string {
+	table, _ := value.(map[string]interface{})
+	declared, _ := table["extras"].([]interface{})
+	have := map[string]bool{}
+	for _, extra := range locked {
+		have[canonicalPackageName(extra)] = true
+	}
+	var missing []string
+	for _, entry := range declared {
+		if extra, ok := entry.(string); ok && !have[canonicalPackageName(extra)] {
+			missing = append(missing, extra)
+		}
+	}
+	return missing
 }
 
 // lockMismatches returns the ways the locked set fails to satisfy the Pipfile.
@@ -82,6 +101,9 @@ func lockMismatches(pipfileContent, lockContent []byte) ([]string, error) {
 			if !found {
 				mismatches = append(mismatches, fmt.Sprintf("%s %s is not in the lockfile", section, name))
 				continue
+			}
+			if missing := missingExtras(packages[name], locked.Extras); len(missing) > 0 {
+				mismatches = append(mismatches, fmt.Sprintf("%s %s was locked without the extras %q", section, name, missing))
 			}
 			specifier := declaredSpecifier(packages[name])
 			if specifier == "" || locked.Version == "" {
@@ -163,10 +185,12 @@ func checkPipfileLocks(repo RepoContext) ConventionResult {
 func init() {
 	Register(Convention{
 		ID:          pipfileLockID,
-		Description: "Every `Pipfile.lock` satisfies the constraints in its `Pipfile`",
+		Description: "Every `Pipfile.lock` satisfies the package names, versions and extras in its `Pipfile`",
 		Rationale: "`pipenv sync` installs the lockfile without checking it against the Pipfile, so a Pipfile edited without re-locking " +
 			"silently installs the old set. This checks the packages and versions directly, rather than pipenv's checksum, which differs between pipenv versions.",
-		Guidance: "Re-lock with `pipenv lock` and commit the updated `Pipfile.lock`.",
-		Check:    checkPipfileLocks,
+		Guidance: "Re-lock with `pipenv lock` and commit the updated `Pipfile.lock`.\n\n" +
+			"Not checked: a `Pipfile` with no `Pipfile.lock`; `Pipfile`s under " + "`" + strings.Join(unshippedDirs, "`, `") + "` directories; " +
+			"and the version of any package with no version constraint or no locked version (such as git or path dependencies).",
+		Check: checkPipfileLocks,
 	})
 }

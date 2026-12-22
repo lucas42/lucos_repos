@@ -65,19 +65,29 @@ func dockerfileRunCommands(content []byte) [][]string {
 	return commands
 }
 
-// subcommand returns the first non-flag word following tool, or "" if the
-// command doesn't run tool.
-func subcommand(words []string, tool string) string {
+// runsSubcommand reports whether the command runs tool with one of the given
+// subcommands. A word straight after a flag may be that flag's value (as in
+// `npm --prefix ui install`), so unless it's a match it's skipped over.
+func runsSubcommand(words []string, tool string, subcommands ...string) bool {
 	start := slices.Index(words, tool)
 	if start == -1 {
-		return ""
+		return false
 	}
+	afterFlag := false
 	for _, word := range words[start+1:] {
-		if !strings.HasPrefix(word, "-") {
-			return word
+		if strings.HasPrefix(word, "-") {
+			afterFlag = !strings.Contains(word, "=")
+			continue
 		}
+		if slices.Contains(subcommands, word) {
+			return true
+		}
+		if !afterFlag {
+			return false
+		}
+		afterFlag = false
 	}
-	return ""
+	return false
 }
 
 // unfrozenInstalls returns the commands in a Dockerfile which can install
@@ -85,17 +95,11 @@ func subcommand(words []string, tool string) string {
 func unfrozenInstalls(content []byte) []string {
 	var found []string
 	for _, words := range dockerfileRunCommands(content) {
-		switch subcommand(words, "pipenv") {
-		case "install", "update", "upgrade", "lock":
+		// Global tool installs aren't governed by the repo's lockfile.
+		global := slices.Contains(words, "-g") || slices.Contains(words, "--global")
+		if runsSubcommand(words, "pipenv", "install", "update", "upgrade", "lock") ||
+			(!global && runsSubcommand(words, "npm", "install", "i", "add", "update")) {
 			found = append(found, strings.Join(words, " "))
-			continue
-		}
-		switch subcommand(words, "npm") {
-		case "install", "i", "add", "update":
-			// Global tool installs aren't governed by the repo's lockfile.
-			if !slices.Contains(words, "-g") && !slices.Contains(words, "--global") {
-				found = append(found, strings.Join(words, " "))
-			}
 		}
 	}
 	return found
@@ -157,12 +161,13 @@ func checkFrozenInstall(repo RepoContext) ConventionResult {
 func init() {
 	Register(Convention{
 		ID:          frozenInstallID,
-		Description: "Every Dockerfile built by docker-compose installs exactly the committed dependencies: `pipenv sync`, not `pipenv install`; `npm ci`, not `npm install`",
+		Description: "Every Dockerfile built by a non-test docker-compose service installs exactly the committed dependencies: `pipenv sync`, not `pipenv install`; `npm ci`, not `npm install`",
 		Rationale: "`pipenv install` and `npm install` re-resolve whenever the lockfile and manifest disagree, silently. " +
 			"The image then contains packages which nobody reviewed and git doesn't describe, bypassing the review gate Dependabot exists to provide.",
 		Guidance: "Replace `pipenv install` with `pipenv sync` (`pipenv sync --dev` in test stages), and `npm install` with `npm ci`. " +
 			"Both need a committed lockfile which the Dockerfile copies in first. If there's no `package-lock.json`, generate and commit one.\n\n" +
-			"Global tool installs (`npm install -g`) are allowed. Dockerfiles which no `docker-compose.yml` service builds aren't checked.",
-		Check:     checkFrozenInstall,
+			"Global tool installs (`npm install -g`) are allowed. Not checked: Dockerfiles built only by test-profile services, or by no `docker-compose.yml` service; " +
+			"commands inside `RUN <<EOF` heredocs; and package managers other than pipenv and npm.",
+		Check: checkFrozenInstall,
 	})
 }
