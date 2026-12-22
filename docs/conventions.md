@@ -6,7 +6,7 @@ Regenerate with `go run ./src conventions > docs/conventions.md`. `TestConventio
 
 Documentation elsewhere (e.g. the `lucos_claude_config` reference docs) should **link to this catalogue for enforced rules rather than paraphrasing them** — see lucos_repos ADR-0007 for why.
 
-There are **31** registered conventions.
+There are **32** registered conventions.
 
 ---
 
@@ -422,6 +422,22 @@ Open the repo's Insights → Dependency graph → Dependabot tab and read the fa
 - **An entry pointing at a directory with no manifest** (e.g. a `docker` entry in a repo with no Dockerfile, failing with `dependency_file_not_found`). Delete the entry from `.github/dependabot.yml`.
 
 For "no scheduled run" failures, check that `.github/dependabot.yml` is valid and that Dependabot isn't paused for the repo.
+
+---
+
+## `dependency-manifests-covered-by-dependabot`
+
+Every non-Docker dependency manifest is covered by a `.github/dependabot.yml` entry
+
+- **Applies to:** all repo types
+
+**Why this matters**
+
+A manifest with no Dependabot entry never gets version updates, and nothing reports it: no PR is raised and no run fails. Docker is left to `docker-dependabot-updater-present`.
+
+**Suggested fix**
+
+Add an entry to `.github/dependabot.yml` for the manifest's ecosystem and directory, or correct the `directory` of the existing entry. Each entry needs the `allow` and `groups` blocks which `dependabot-configured` requires.
 
 ---
 
