@@ -6,7 +6,7 @@ Regenerate with `go run ./src conventions > docs/conventions.md`. `TestConventio
 
 Documentation elsewhere (e.g. the `lucos_claude_config` reference docs) should **link to this catalogue for enforced rules rather than paraphrasing them** — see lucos_repos ADR-0007 for why.
 
-There are **32** registered conventions.
+There are **34** registered conventions.
 
 ---
 
@@ -581,6 +581,24 @@ The `:-latest` default means `docker compose up` still works locally without set
 
 ---
 
+## `dockerfile-installs-committed-dependencies`
+
+Every Dockerfile built by docker-compose installs exactly the committed dependencies: `pipenv sync`, not `pipenv install`; `npm ci`, not `npm install`
+
+- **Applies to:** all repo types
+
+**Why this matters**
+
+`pipenv install` and `npm install` re-resolve whenever the lockfile and manifest disagree, silently. The image then contains packages which nobody reviewed and git doesn't describe, bypassing the review gate Dependabot exists to provide.
+
+**Suggested fix**
+
+Replace `pipenv install` with `pipenv sync` (`pipenv sync --dev` in test stages), and `npm install` with `npm ci`. Both need a committed lockfile which the Dockerfile copies in first. If there's no `package-lock.json`, generate and commit one.
+
+Global tool installs (`npm install -g`) are allowed. Dockerfiles which no `docker-compose.yml` service builds aren't checked.
+
+---
+
 ## `env-var-passthrough`
 
 Every env var read by non-test application code in a scanned language, excluding runtime-supplied OS vars and noenv-annotated lines, is declared as passthrough in docker-compose.yml
@@ -714,6 +732,22 @@ Dependabot's npm updater picks its Node version from `.nvmrc`. In lucos_loganne 
 **Suggested fix**
 
 Set every `.nvmrc` and every `cimg/node:` / `node:` image in `.circleci/config.yml` to the same major as the `FROM node:` lines in the repo's Dockerfiles. If the Dockerfiles themselves disagree, move them to a single major first.
+
+---
+
+## `pipfile-lock-satisfies-pipfile`
+
+Every `Pipfile.lock` satisfies the constraints in its `Pipfile`
+
+- **Applies to:** all repo types
+
+**Why this matters**
+
+`pipenv sync` installs the lockfile without checking it against the Pipfile, so a Pipfile edited without re-locking silently installs the old set. This checks the packages and versions directly, rather than pipenv's checksum, which differs between pipenv versions.
+
+**Suggested fix**
+
+Re-lock with `pipenv lock` and commit the updated `Pipfile.lock`.
 
 ---
 
