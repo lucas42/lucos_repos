@@ -409,6 +409,7 @@ updates:
 Every entry in .github/dependabot.yml is actually producing updates: not stalled (repeated failed runs and no PRs) and not silently absent from the schedule
 
 - **Applies to:** all repo types
+- **Scheduled sweeps only** (skipped during PR audits)
 
 **Why this matters**
 
