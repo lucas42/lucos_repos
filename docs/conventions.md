@@ -6,7 +6,7 @@ Regenerate with `go run ./src conventions > docs/conventions.md`. `TestConventio
 
 Documentation elsewhere (e.g. the `lucos_claude_config` reference docs) should **link to this catalogue for enforced rules rather than paraphrasing them** — see lucos_repos ADR-0007 for why.
 
-There are **34** registered conventions.
+There are **35** registered conventions.
 
 ---
 
@@ -518,6 +518,24 @@ Use `127.0.0.1` rather than `localhost`. Inside Alpine and Debian-based containe
 Ensure the tool you invoke in the `test` command (`curl`, `wget`, etc.) is actually installed in the container image — the healthcheck runs inside the container, not on the host.
 
 Off-the-shelf images (redis, postgres, etc.) are excluded — this rule only applies to services your repo builds from a Dockerfile.
+
+---
+
+## `dockerfile-base-images-full-version`
+
+Every base image in every Dockerfile gives a version with at least three parts (e.g. `python:3.15.3-alpine`) or is pinned by digest, unless the image doesn't publish such versions
+
+- **Applies to:** all repo types
+
+**Why this matters**
+
+With only part of a version, such as `python:3.15` or `node:26-alpine`, Dependabot has no patch number to update, so patch releases only arrive when the image happens to be rebuilt.
+
+**Suggested fix**
+
+Write the same version in full, e.g. `FROM node:26.15.1-alpine`, or add an exact build with `@sha256:…`.
+
+Exempt, as they publish no three-part versions: Debian, Ubuntu, Typesense and distroless images. Not checked: `scratch`, earlier build stages, an image which is wholly a build argument with no default, images named in `docker-compose.yml`, and files under `node_modules` or `vendor`.
 
 ---
 
