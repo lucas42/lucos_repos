@@ -804,7 +804,7 @@ For Dependabot-unsatisfiable checks: either switch from GitHub's 'default setup'
 Reusable workflow references to lucas42/.github are pinned to a full commit SHA or a semver tag
 
 - **Applies to:** system, component, script
-- **Excluded repos:** lucas42/.github
+- **Excluded repos:** lucas42/.github, lucas42/.github-test
 
 **Why this matters**
 
