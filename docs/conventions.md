@@ -323,7 +323,6 @@ Enable "Automatically delete head branches" in the repository's Settings → Gen
 Repository has a Dependabot auto-merge workflow that references the shared reusable workflow with LUCOS_CI_APP_ID and LUCOS_CI_PRIVATE_KEY configured as both Actions secrets and Dependabot secrets
 
 - **Applies to:** system, component, script
-- **Excluded repos:** lucas42/.github
 
 **Why this matters**
 

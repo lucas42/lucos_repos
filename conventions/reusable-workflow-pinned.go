@@ -52,7 +52,7 @@ func init() {
 			"```",
 		AppliesTo: []RepoType{RepoTypeSystem, RepoTypeComponent, RepoTypeScript},
 		ExcludeRepos: []string{
-			// The .github repo defines the reusable workflows — it does not call them.
+			// .github calls its own reusable workflows at @main, so a PR's copy never runs with the lucos-ci key.
 			"lucas42/.github",
 		},
 		Check: func(repo RepoContext) ConventionResult {
