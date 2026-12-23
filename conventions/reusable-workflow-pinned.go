@@ -54,6 +54,8 @@ func init() {
 		ExcludeRepos: []string{
 			// .github calls its own reusable workflows at @main, so a PR's copy never runs with the lucos-ci key.
 			"lucas42/.github",
+			// .github-test calls them at @main so the smoke tests run new code before it's tagged.
+			"lucas42/.github-test",
 		},
 		Check: func(repo RepoContext) ConventionResult {
 			base := repo.GitHubBaseURL
