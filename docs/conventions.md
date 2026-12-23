@@ -44,7 +44,7 @@ Ensure the `.github/workflows/code-reviewer-auto-merge.yml` workflow passes both
 ```yaml
 jobs:
   reusable:
-    uses: lucas42/.github/.github/workflows/code-reviewer-auto-merge.yml@<commit-sha>
+    uses: lucas42/.github/.github/workflows/reusable-code-reviewer-auto-merge.yml@<commit-sha>
     secrets:
       LUCOS_CI_APP_ID: ${{ secrets.LUCOS_CI_APP_ID }}
       LUCOS_CI_PRIVATE_KEY: ${{ secrets.LUCOS_CI_PRIVATE_KEY }}
@@ -345,7 +345,7 @@ permissions:
 
 jobs:
   dependabot:
-    uses: lucas42/.github/.github/workflows/dependabot-auto-merge.yml@<commit-sha>
+    uses: lucas42/.github/.github/workflows/reusable-dependabot-auto-merge.yml@<commit-sha>
     secrets:
       LUCOS_CI_APP_ID: ${{ secrets.LUCOS_CI_APP_ID }}
       LUCOS_CI_PRIVATE_KEY: ${{ secrets.LUCOS_CI_PRIVATE_KEY }}
