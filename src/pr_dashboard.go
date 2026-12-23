@@ -127,6 +127,9 @@ type PRSweeper struct {
 	githubAPIBase   string
 	sweepInterval   time.Duration
 
+	// sweepFunc replaces sweep() when set. Overridable in tests.
+	sweepFunc func()
+
 	mu              sync.RWMutex
 	data            PRDashboardData
 	sweepInProgress bool
@@ -188,6 +191,15 @@ func (p *PRSweeper) runSweep() {
 		p.mu.Unlock()
 	}()
 
+	run := p.sweep
+	if p.sweepFunc != nil {
+		run = p.sweepFunc
+	}
+	run()
+}
+
+// sweep performs one full PR sweep.
+func (p *PRSweeper) sweep() {
 	slog.Info("PR sweep starting")
 	start := time.Now()
 
