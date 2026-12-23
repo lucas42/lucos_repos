@@ -54,6 +54,12 @@ func TestPRSweepHandler_ConflictWhenInProgress(t *testing.T) {
 
 func TestPRSweepHandler_PreventsConcurrentTriggers(t *testing.T) {
 	sweeper := newIdlePRSweeper(t)
+	release := make(chan struct{})
+	finished := make(chan struct{})
+	sweeper.sweepFunc = func() {
+		defer close(finished)
+		<-release
+	}
 	handler := newPRSweepHandler(sweeper)
 
 	// Use a WaitGroup to fire two requests simultaneously.
@@ -70,6 +76,8 @@ func TestPRSweepHandler_PreventsConcurrentTriggers(t *testing.T) {
 		}(i)
 	}
 	wg.Wait()
+	close(release)
+	<-finished
 
 	accepted := 0
 	conflict := 0
