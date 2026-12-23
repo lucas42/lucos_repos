@@ -418,3 +418,18 @@ func TestReusableWorkflowPinnedToSHA_FileFetchError(t *testing.T) {
 		t.Errorf("expected Err!=nil for file-fetch error, got Pass=%v Detail=%q", result.Pass, result.Detail)
 	}
 }
+
+// TestReusableWorkflowPinned_ExcludedRepos verifies that only the two repos that
+// call the reusable workflows at @main on purpose are excluded.
+func TestReusableWorkflowPinned_ExcludedRepos(t *testing.T) {
+	c := findConvention(t, "reusable-workflow-pinned")
+	for repo, want := range map[string]bool{
+		"lucas42/.github":      false,
+		"lucas42/.github-test": false,
+		"lucas42/lucos_photos": true,
+	} {
+		if got := c.AppliesToRepo(repo); got != want {
+			t.Errorf("AppliesToRepo(%q) = %v, want %v", repo, got, want)
+		}
+	}
+}
