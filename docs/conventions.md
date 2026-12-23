@@ -44,7 +44,7 @@ Ensure the `.github/workflows/code-reviewer-auto-merge.yml` workflow passes both
 ```yaml
 jobs:
   reusable:
-    uses: lucas42/.github/.github/workflows/code-reviewer-auto-merge.yml@<commit-sha>
+    uses: lucas42/.github/.github/workflows/reusable-code-reviewer-auto-merge.yml@<commit-sha>
     secrets:
       LUCOS_CI_APP_ID: ${{ secrets.LUCOS_CI_APP_ID }}
       LUCOS_CI_PRIVATE_KEY: ${{ secrets.LUCOS_CI_PRIVATE_KEY }}
@@ -323,7 +323,6 @@ Enable "Automatically delete head branches" in the repository's Settings → Gen
 Repository has a Dependabot auto-merge workflow that references the shared reusable workflow with LUCOS_CI_APP_ID and LUCOS_CI_PRIVATE_KEY configured as both Actions secrets and Dependabot secrets
 
 - **Applies to:** system, component, script
-- **Excluded repos:** lucas42/.github
 
 **Why this matters**
 
@@ -346,7 +345,7 @@ permissions:
 
 jobs:
   dependabot:
-    uses: lucas42/.github/.github/workflows/dependabot-auto-merge.yml@<commit-sha>
+    uses: lucas42/.github/.github/workflows/reusable-dependabot-auto-merge.yml@<commit-sha>
     secrets:
       LUCOS_CI_APP_ID: ${{ secrets.LUCOS_CI_APP_ID }}
       LUCOS_CI_PRIVATE_KEY: ${{ secrets.LUCOS_CI_PRIVATE_KEY }}
