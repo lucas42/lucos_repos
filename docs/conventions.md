@@ -535,7 +535,7 @@ With only part of a version, such as `python:3.15` or `node:26-alpine`, Dependab
 
 Write the same version in full, e.g. `FROM node:26.15.1-alpine`, or add an exact build with `@sha256:…`.
 
-Exempt, as they publish no three-part versions: Debian, Ubuntu, Typesense and distroless images. Not checked: `scratch`, earlier build stages, images named in `docker-compose.yml`, and files under `node_modules` or `vendor`.
+Exempt, as they publish no three-part versions: Debian, Ubuntu, Typesense and distroless images. Not checked: `scratch`, earlier build stages, an image which is wholly a build argument with no default, images named in `docker-compose.yml`, and files under `node_modules` or `vendor`.
 
 ---
 

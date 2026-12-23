@@ -44,6 +44,7 @@ ARG GO=1
 FROM build AS test
 from node:${NODE:-26.1.0}-alpine
 FROM scratch
+FROM ${BASE_IMAGE}
 # FROM commented:out
 COPY --from=build /a /a
 FROM python:$TAG`

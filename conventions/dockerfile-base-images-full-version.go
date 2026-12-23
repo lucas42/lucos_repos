@@ -25,8 +25,8 @@ func isThirdPartyPath(filePath string) bool {
 	return slices.Contains(dirs, "node_modules") || slices.Contains(dirs, "vendor")
 }
 
-// baseImages returns the image of each FROM instruction, skipping scratch and
-// earlier stages. Build args are replaced by their defaults where they have one.
+// baseImages returns the image of each FROM instruction, skipping scratch, earlier
+// stages and images supplied wholly by the caller. Build args take their defaults.
 func baseImages(content []byte) []string {
 	args := map[string]string{}
 	stages := map[string]bool{"scratch": true}
@@ -69,7 +69,8 @@ func baseImages(content []byte) []string {
 			continue
 		}
 		image := expand(words[0])
-		if !stages[strings.ToLower(image)] {
+		// An argument with no default leaves no version here for Dependabot to update.
+		if !stages[strings.ToLower(image)] && buildArgRef.FindString(image) != image {
 			images = append(images, image)
 		}
 		if len(words) >= 3 && strings.EqualFold(words[1], "AS") {
@@ -148,7 +149,7 @@ func init() {
 			"to update, so patch releases only arrive when the image happens to be rebuilt.",
 		Guidance: "Write the same version in full, e.g. `FROM node:26.15.1-alpine`, or add an exact build with `@sha256:…`.\n\n" +
 			"Exempt, as they publish no three-part versions: Debian, Ubuntu, Typesense and distroless images. " +
-			"Not checked: `scratch`, earlier build stages, images named in `docker-compose.yml`, and files under `node_modules` or `vendor`.",
+			"Not checked: `scratch`, earlier build stages, an image which is wholly a build argument with no default, images named in `docker-compose.yml`, and files under `node_modules` or `vendor`.",
 		Check: checkBaseImageVersions,
 	})
 }
