@@ -161,7 +161,7 @@ func TestDependabotUpdatesFlowingDirectoryAttribution(t *testing.T) {
 	}
 	// A healthy root must not mask a broken /explore sibling.
 	res := runFlowing(t, flowingServerOpts{dependabotYML: yml,
-		runs: append(append([]fakeRun{{"npm_and_yarn in /.", "success", 0}}, failing("/./explore")...)),
+		runs: append([]fakeRun{{"npm_and_yarn in /.", "success", 0}}, failing("/./explore")...),
 		prs:  []fakePR{{"dependabot/npm_and_yarn/minor-and-patch-abc", 0}, {"dependabot/npm_and_yarn/@scope/pkg-1.2", 0}}})
 	if res.Err != nil || res.Pass || !strings.Contains(res.Detail, "npm_and_yarn in /explore") || strings.Contains(res.Detail, "npm_and_yarn in /:") {
 		t.Fatalf("expected only /explore to fail, got pass=%v err=%v detail=%q", res.Pass, res.Err, res.Detail)
