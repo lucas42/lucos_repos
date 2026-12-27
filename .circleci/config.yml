@@ -5,7 +5,7 @@ orbs:
 jobs:
   test:
     docker:
-      - image: golang:1.26
+      - image: golang:1.27
     steps:
       - checkout
       - restore_cache:
