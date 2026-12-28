@@ -23,7 +23,8 @@ type DB struct {
 // the schema. It returns an error if the database cannot be opened or the
 // schema cannot be created.
 func OpenDB(path string) (*DB, error) {
-	conn, err := sql.Open("sqlite", path)
+	// The busy timeout goes in the DSN so that every pooled connection gets it.
+	conn, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		return nil, fmt.Errorf("failed to open SQLite database at %s: %w", path, err)
 	}

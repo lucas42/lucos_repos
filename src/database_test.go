@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -36,6 +37,35 @@ func TestOpenDB_CreatesSchema(t *testing.T) {
 	if _, err := db.conn.Exec(`INSERT INTO findings (repo, convention, pass, detail, updated_at) VALUES (?, ?, ?, ?, ?)`,
 		"test/repo", "test-convention", 1, "passed", time.Now()); err != nil {
 		t.Errorf("findings table not created properly: %v", err)
+	}
+}
+
+// TestOpenDB_WritesWaitForLock verifies that a write waits for another connection's write lock.
+func TestOpenDB_WritesWaitForLock(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+
+	holder, err := db.conn.Conn(ctx)
+	if err != nil {
+		t.Fatalf("failed to get connection: %v", err)
+	}
+	defer holder.Close()
+	if _, err := holder.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		t.Fatalf("failed to take write lock: %v", err)
+	}
+	released := make(chan error, 1)
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		_, err := holder.ExecContext(ctx, "COMMIT")
+		released <- err
+	}()
+
+	// holder is checked out, so this write uses another connection.
+	if _, err := db.conn.Exec(`INSERT INTO conventions (id, description) VALUES (?, ?)`, "test-convention", "A test convention"); err != nil {
+		t.Errorf("write did not wait for the lock: %v", err)
+	}
+	if err := <-released; err != nil {
+		t.Errorf("failed to release write lock: %v", err)
 	}
 }
 
