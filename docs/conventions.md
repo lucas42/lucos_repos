@@ -6,7 +6,7 @@ Regenerate with `go run ./src conventions > docs/conventions.md`. `TestConventio
 
 Documentation elsewhere (e.g. the `lucos_claude_config` reference docs) should **link to this catalogue for enforced rules rather than paraphrasing them** — see lucos_repos ADR-0007 for why.
 
-There are **35** registered conventions.
+There are **36** registered conventions.
 
 ---
 
@@ -767,6 +767,27 @@ Every `Pipfile.lock` satisfies the package names, versions and extras in its `Pi
 Re-lock with `pipenv lock` and commit the updated `Pipfile.lock`.
 
 Not checked: a `Pipfile` with no `Pipfile.lock`; `Pipfile`s under `node_modules`, `vendor`, `test`, `tests`, `testdata`, `fixtures` directories; and the version of any package with no version constraint or no locked version (such as git or path dependencies).
+
+---
+
+## `pr-creation-collaborators-only`
+
+Only collaborators can open pull requests
+
+- **Applies to:** all repo types
+
+**Why this matters**
+
+Unsolicited pull requests from outside accounts take up review time, can't be merged as they stand (CircleCI doesn't build forks) and put outside code in front of our tooling. See lucas42/lucos#354.
+
+**Suggested fix**
+
+Apply the setting via the GitHub API:
+
+```
+PATCH /repos/{owner}/{repo}
+{"pull_request_creation_policy": "collaborators_only"}
+```
 
 ---
 
