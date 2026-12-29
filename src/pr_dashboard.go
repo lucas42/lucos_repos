@@ -506,3 +506,10 @@ func newPRDashboardHandler(sweeper *PRSweeper) http.HandlerFunc {
 		}
 	}
 }
+
+// InProgress reports whether a sweep is currently running.
+func (p *PRSweeper) InProgress() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.sweepInProgress
+}

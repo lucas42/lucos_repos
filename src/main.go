@@ -44,6 +44,10 @@ func main() {
 		return
 	}
 
+	// The default client, which the GitHub and configy calls use, never times out
+	// on its own.  A hung call would otherwise hold up every later rerun.
+	http.DefaultClient.Timeout = 30 * time.Second
+
 	// CLI subcommand dispatch: "audit --dry-run" and "audit diff".
 	if len(os.Args) > 1 && os.Args[1] == "audit" {
 		auditArgs := os.Args[2:]
