@@ -491,6 +491,8 @@ func TestSweep_StoresFindings(t *testing.T) {
 		case "/repos/lucas42/lucos_photos/contents/.circleci/config.yml":
 			w.WriteHeader(http.StatusOK)
 			w.Write([]byte(encodedCIConfig()))
+		case "/repos/lucas42/lucos_photos":
+			w.Write([]byte(`{"pull_request_creation_policy":"collaborators_only"}`))
 		case "/repos/lucas42/lucos_photos/actions/permissions/fork-pr-contributor-approval":
 			w.WriteHeader(http.StatusOK)
 			w.Write([]byte(`{"approval_policy":"first_time_contributors_new_to_github"}`))
@@ -579,6 +581,8 @@ func TestSweep_TransientSkipRecoversOnRetryTail(t *testing.T) {
 			// Retry-tail pass: succeeds.
 			w.WriteHeader(http.StatusOK)
 			w.Write([]byte(encodedCIConfig()))
+		case "/repos/lucas42/lucos_photos":
+			w.Write([]byte(`{"pull_request_creation_policy":"collaborators_only"}`))
 		case "/repos/lucas42/lucos_photos/actions/permissions/fork-pr-contributor-approval":
 			w.WriteHeader(http.StatusOK)
 			w.Write([]byte(`{"approval_policy":"first_time_contributors_new_to_github"}`))
@@ -663,6 +667,8 @@ func TestSweep_FailingConventionCreatesIssue(t *testing.T) {
 			// File does not exist — conventions fail.
 			w.WriteHeader(http.StatusNotFound)
 			w.Write([]byte(`{"message":"Not Found"}`))
+		case r.URL.Path == "/repos/lucas42/lucos_missing":
+			w.Write([]byte(`{"pull_request_creation_policy":"collaborators_only"}`))
 		case r.URL.Path == "/repos/lucas42/lucos_missing/actions/permissions/fork-pr-contributor-approval":
 			w.WriteHeader(http.StatusOK)
 			w.Write([]byte(`{"approval_policy":"first_time_contributors_new_to_github"}`))
@@ -1007,6 +1013,8 @@ func TestSweep_FullSuccessReturnsNil(t *testing.T) {
 		case "/repos/lucas42/lucos_clean/contents/.circleci/config.yml":
 			w.WriteHeader(http.StatusOK)
 			w.Write([]byte(encodedCIConfig()))
+		case "/repos/lucas42/lucos_clean":
+			w.Write([]byte(`{"pull_request_creation_policy":"collaborators_only"}`))
 		case "/repos/lucas42/lucos_clean/actions/permissions/fork-pr-contributor-approval":
 			w.WriteHeader(http.StatusOK)
 			w.Write([]byte(`{"approval_policy":"first_time_contributors_new_to_github"}`))
@@ -1161,6 +1169,8 @@ func TestSweep_DeletesStaleFindings(t *testing.T) {
 		case r.URL.Path == "/repos/lucas42/lucos_active/contents/.circleci/config.yml":
 			w.WriteHeader(http.StatusOK)
 			w.Write([]byte(encodedCIConfig()))
+		case r.URL.Path == "/repos/lucas42/lucos_active":
+			w.Write([]byte(`{"pull_request_creation_policy":"collaborators_only"}`))
 		case r.URL.Path == "/repos/lucas42/lucos_active/actions/permissions/fork-pr-contributor-approval":
 			w.WriteHeader(http.StatusOK)
 			w.Write([]byte(`{"approval_policy":"first_time_contributors_new_to_github"}`))
@@ -1390,6 +1400,8 @@ func TestSweep_IssuesDisabledTreatedAsSoftFailure(t *testing.T) {
 		case r.URL.Path == "/repos/lucas42/no_issues_repo/contents/.circleci/config.yml":
 			w.WriteHeader(http.StatusNotFound)
 			w.Write([]byte(`{"message":"Not Found"}`))
+		case r.URL.Path == "/repos/lucas42/no_issues_repo":
+			w.Write([]byte(`{"pull_request_creation_policy":"collaborators_only"}`))
 		case r.URL.Path == "/repos/lucas42/no_issues_repo/actions/permissions/fork-pr-contributor-approval":
 			w.WriteHeader(http.StatusOK)
 			w.Write([]byte(`{"approval_policy":"first_time_contributors_new_to_github"}`))
