@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sort"
+	"time"
 
 	"lucos_repos/conventions"
 )
@@ -30,10 +31,13 @@ type rerunRepoResult struct {
 // Results are saved to the database so the dashboard reflects the new state
 // without waiting for the next scheduled sweep.
 //
+// Only one rerun runs at a time (409 otherwise), with limits on how often (429).
+//
 // No auth is required — this is an internal operational tool on the trusted
 // l42.eu network. The re-run does not interfere with the scheduled sweep:
 // SaveFinding is an upsert and the next sweep simply overwrites the result.
 func newRerunHandler(db *DB, githubAuth *GitHubAuthClient, githubAPIBase, configyBase string) http.HandlerFunc {
+	limiter := &rerunLimiter{}
 	return func(w http.ResponseWriter, r *http.Request) {
 		repoFilter := r.URL.Query().Get("repo")
 		conventionFilter := r.URL.Query().Get("convention")
@@ -80,6 +84,21 @@ func newRerunHandler(db *DB, githubAuth *GitHubAuthClient, githubAPIBase, config
 			}
 			sort.Strings(repoNames)
 		}
+
+		kind := rerunOne
+		if repoFilter == "" {
+			kind = rerunConvention
+		} else if conventionFilter == "" {
+			kind = rerunRepo
+		}
+		if running, wait := limiter.begin(kind, time.Now()); running {
+			http.Error(w, "rerun already in progress", http.StatusConflict)
+			return
+		} else if wait > 0 {
+			tooSoon(w, wait)
+			return
+		}
+		defer func() { limiter.finish(kind, time.Now()) }()
 
 		// Get a GitHub token for running conventions.
 		token, err := githubAuth.GetInstallationToken()

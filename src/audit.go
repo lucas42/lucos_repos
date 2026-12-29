@@ -769,3 +769,10 @@ func fetchConfigyScriptsFrom(configyBaseURL string) ([]configyScript, error) {
 func isIssuesUnavailableErr(err error) bool {
 	return errors.Is(err, ErrIssuesUnavailable)
 }
+
+// InProgress reports whether a sweep is currently running.
+func (s *AuditSweeper) InProgress() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.sweepInProgress
+}
