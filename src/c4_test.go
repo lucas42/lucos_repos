@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -116,7 +117,7 @@ func TestParseLoganneProducers_Basic(t *testing.T) {
 		"lucos_arachne": {"ingestComplete"},
 	}
 	sysSet := map[string]bool{"lucos_photos": true, "lucos_arachne": true, "lucos_loganne": true}
-	edges, divs := parseLoganneProducers(raw, sysSet, "lucas42")
+	edges, divs := parseLoganneProducers(raw, sysSet, nil, "lucas42")
 	if len(divs) != 0 {
 		t.Errorf("expected no divergences, got: %v", divs)
 	}
@@ -139,7 +140,7 @@ func TestParseLoganneProducers_UnknownSourceRaisesDivergence(t *testing.T) {
 		"unknown_system": {"someEvent"},
 	}
 	sysSet := map[string]bool{"lucos_photos": true}
-	edges, divs := parseLoganneProducers(raw, sysSet, "lucas42")
+	edges, divs := parseLoganneProducers(raw, sysSet, nil, "lucas42")
 	if len(edges) != 0 {
 		t.Errorf("expected no edges for unknown source, got %d", len(edges))
 	}
@@ -167,7 +168,7 @@ func TestParseLoganneProducers_ComponentAndScriptSourcesAreValid(t *testing.T) {
 		"lucos_agent":       true, // from configy /scripts
 		"lucos_media_utils": true, // from configy /components
 	}
-	edges, divs := parseLoganneProducers(raw, validSources, "lucas42")
+	edges, divs := parseLoganneProducers(raw, validSources, nil, "lucas42")
 	if len(divs) != 0 {
 		t.Errorf("expected no divergences for component/script producers, got: %v", divs)
 	}
@@ -804,6 +805,8 @@ func TestGenerateAndCommitC4_SkipsUnchangedFiles(t *testing.T) {
 		}
 		// GET requests for loganne webhooks and the C4 artifact files.
 		switch r.URL.Path {
+		case "/repos/lucas42/lucos_agent/contents/personas.json":
+			writeC4File(w, `{"lucos-developer": {}}`)
 		case "/repos/lucas42/lucos_loganne/contents/src/webhooks-config.json":
 			json.NewEncoder(w).Encode(map[string]string{
 				"sha":      "loganne-sha",
@@ -873,6 +876,8 @@ func TestGenerateAndCommitC4_NoWriteAuthConfigured(t *testing.T) {
 	githubServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
+		case "/repos/lucas42/lucos_agent/contents/personas.json":
+			writeC4File(w, `{"lucos-developer": {}}`)
 		case "/repos/lucas42/lucos_loganne/contents/src/webhooks-config.json":
 			json.NewEncoder(w).Encode(map[string]string{
 				"sha":      "loganne-sha",
@@ -927,6 +932,8 @@ func TestGenerateAndCommitC4_ReturnsErrorOnPutFailure(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
+		case "/repos/lucas42/lucos_agent/contents/personas.json":
+			writeC4File(w, `{"lucos-developer": {}}`)
 		case "/repos/lucas42/lucos_loganne/contents/src/webhooks-config.json":
 			json.NewEncoder(w).Encode(map[string]string{
 				"sha":      "loganne-sha",
@@ -1032,4 +1039,94 @@ func TestRouteC4DivergencesToIssues_NilFactoryDoesNotPanic(t *testing.T) {
 		[]configySystem{{ID: "lucos_photos"}},
 		[]c4Divergence{{Repo: "lucas42/lucos_photos", ID: "c4-info-system-name-divergence", Message: "- x"}})
 	// Should not panic.
+}
+
+func ptr(s string) *string { return &s }
+
+func writeC4File(w http.ResponseWriter, content string) {
+	json.NewEncoder(w).Encode(map[string]string{
+		"sha":      "sha",
+		"content":  base64.StdEncoding.EncodeToString([]byte(content)),
+		"encoding": "base64",
+	})
+}
+
+func TestParseLoganneProducers_AgentsCountAsLucosAgent(t *testing.T) {
+	agents, err := parsePersonaNames([]byte(`{"lucos-developer": {}, "lucos-architect": {}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	valid := map[string]bool{"lucos_agent": true}
+	edges, divergences := parseLoganneProducers(map[string][]string{
+		"lucos-developer": {"agentEvent"},
+		"lucos-architect": {"agentEvent", "otherEvent"},
+		"lucos_agent":     {"agentEvent"},
+		"lucos-unknown":   {"agentEvent"},
+		"LUCOS-developer": {"agentEvent"},
+	}, valid, agents, "lucas42")
+
+	want := []c4ProducerEdge{{Source: "lucos_agent", Event: "agentEvent"}, {Source: "lucos_agent", Event: "otherEvent"}}
+	if !reflect.DeepEqual(edges, want) {
+		t.Errorf("edges = %v, want %v", edges, want)
+	}
+	var messages []string
+	for _, d := range divergences {
+		messages = append(messages, d.Message)
+	}
+	all := strings.Join(messages, "\n")
+	if len(divergences) != 2 || !strings.Contains(all, "`lucos-unknown`") || !strings.Contains(all, "`LUCOS-developer`") {
+		t.Errorf("expected findings for only the unknown sources, got %v", messages)
+	}
+}
+
+func TestGenerateAndCommitC4_UnusablePersonasFailsWithoutTouchingIssues(t *testing.T) {
+	configyServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/systems" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		json.NewEncoder(w).Encode([]configySystem{{ID: "lucos_test"}})
+	}))
+	defer configyServer.Close()
+
+	// nil means the file is missing
+	for name, personas := range map[string]*string{
+		"missing": nil,
+		"invalid": ptr("not json"),
+		"a list":  ptr(`["lucos-developer"]`),
+		"empty":   ptr(`{}`),
+		"null":    ptr(`null`),
+	} {
+		t.Run(name, func(t *testing.T) {
+			var unexpected []string
+			githubServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case r.URL.Path == "/repos/lucas42/lucos_loganne/contents/src/webhooks-config.json":
+					writeC4File(w, `{"consumerTokens": {}}`)
+				case r.URL.Path == "/repos/lucas42/lucos_agent/contents/personas.json" && personas != nil:
+					writeC4File(w, *personas)
+				case r.URL.Path == "/repos/lucas42/lucos_agent/contents/personas.json":
+					w.WriteHeader(http.StatusNotFound)
+				default:
+					unexpected = append(unexpected, r.Method+" "+r.URL.Path)
+					w.WriteHeader(http.StatusNotFound)
+				}
+			}))
+			defer githubServer.Close()
+
+			s := &AuditSweeper{
+				githubAuth:       &GitHubAuthClient{cachedToken: "fake-token", tokenExpires: time.Now().Add(1 * time.Hour)},
+				githubOrg:        "lucas42",
+				configyBaseURL:   configyServer.URL,
+				githubAPIBaseURL: githubServer.URL,
+			}
+			s.issueClientFactory = func(token string) *GitHubIssueClient { return NewGitHubIssueClient(githubServer.URL, token) }
+			if err := s.generateAndCommitC4(); err == nil || !strings.Contains(err.Error(), "personas.json") {
+				t.Errorf("expected an error about personas.json, got %v", err)
+			}
+			if len(unexpected) != 0 {
+				t.Errorf("expected nothing else to be requested, got %v", unexpected)
+			}
+		})
+	}
 }

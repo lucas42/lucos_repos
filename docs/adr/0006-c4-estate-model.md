@@ -90,3 +90,7 @@ Each becomes a tracked GitHub issue on ADR sign-off (cross-referencing this ADR 
 3. **Phase 2 — trust-edge layer:** provision a scoped creds *read* credential for `lucos_repos`, then add `linkedCredentials` edges to the model.
 4. **Async producer-side edges:** decide a convention for systems to declare the events they emit (or adopt static analysis); until then the async layer is documented as consumer-only.
 5. **Triage the three system-name divergences** found on the first run — `lucos_mail` reports `lucos_mail_docs`, `tfluke` reports `tfluke_app`, `lukeblaney_co_uk` reports `lukeblaney.co.uk` — as intentional or as drift to correct.
+
+## Amendment — 2027-01-02: agents as producers
+
+Producer edges now come from loganne's `/producers` endpoint. Agents send events under their own names, which aren't in configy. A source matching a top-level key in lucos_agent's `personas.json` is shown as coming from `lucos_agent`. If that file can't be read, or names nobody, C4 generation fails before any issue is opened or closed ([#609](https://github.com/lucas42/lucos_repos/issues/609)).
