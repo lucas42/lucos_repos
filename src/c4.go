@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -300,6 +301,22 @@ func probeLoganneProducers(domain string, client *http.Client) (map[string][]str
 	return result, nil
 }
 
+// parsePersonaNames returns the agents' names: the top-level keys of lucos_agent's personas.json.
+func parsePersonaNames(data []byte) (map[string]bool, error) {
+	var personas map[string]json.RawMessage
+	if err := json.Unmarshal(data, &personas); err != nil {
+		return nil, fmt.Errorf("failed to parse personas.json: %w", err)
+	}
+	if len(personas) == 0 {
+		return nil, errors.New("personas.json has no names in it")
+	}
+	names := make(map[string]bool, len(personas))
+	for name := range personas {
+		names[name] = true
+	}
+	return names, nil
+}
+
 // parseLoganneProducers converts the raw /producers map into sorted producer
 // edges, recording a divergence for any source that isn't in validSources —
 // the union of configy systems, components, and scripts (#467; a producer
@@ -308,10 +325,16 @@ func probeLoganneProducers(domain string, client *http.Client) (map[string][]str
 // attributed to lucos_loganne — it's loganne's observed /producers data that
 // disagrees with configy, not any specific unrecognised source's own repo
 // (which may not even be a real system).
-func parseLoganneProducers(raw map[string][]string, validSources map[string]bool, githubOrg string) ([]c4ProducerEdge, []c4Divergence) {
+//
+// Agents send events under their own names, so a source in agentNames counts
+// as lucos_agent.
+func parseLoganneProducers(raw map[string][]string, validSources, agentNames map[string]bool, githubOrg string) ([]c4ProducerEdge, []c4Divergence) {
 	var edges []c4ProducerEdge
 	var divergences []c4Divergence
 	for source, types := range raw {
+		if agentNames[source] {
+			source = "lucos_agent"
+		}
 		if !validSources[source] {
 			divergences = append(divergences, c4Divergence{
 				Repo:    githubOrg + "/lucos_loganne",
@@ -330,6 +353,8 @@ func parseLoganneProducers(raw map[string][]string, validSources map[string]bool
 		}
 		return edges[i].Event < edges[j].Event
 	})
+	// Several agents can send the same type of event
+	edges = slices.Compact(edges)
 	sort.Slice(divergences, func(i, j int) bool { return divergences[i].Message < divergences[j].Message })
 	return edges, divergences
 }
@@ -581,6 +606,22 @@ func (s *AuditSweeper) generateAndCommitC4() error {
 
 	asyncEdges, asyncDivergences := parseLoganneWebhooks([]byte(loganneFile.Content), domain2sys, s.githubOrg)
 
+	// Without the agents' names, their events would each raise a finding.
+	personasFile, err := s.fetchC4GitHubFile(token, s.githubOrg+"/lucos_agent", "personas.json")
+	if err != nil {
+		slog.Warn("C4: failed to fetch personas.json", "error", err)
+		return fmt.Errorf("failed to fetch personas.json: %w", err)
+	}
+	if personasFile == nil {
+		slog.Warn("C4: lucos_agent personas.json not found")
+		return errors.New("lucos_agent personas.json not found")
+	}
+	agentNames, err := parsePersonaNames([]byte(personasFile.Content))
+	if err != nil {
+		slog.Warn("C4: unusable personas.json", "error", err)
+		return err
+	}
+
 	// Shared HTTP client for all live endpoint probes (/_info and /producers).
 	infoClient := &http.Client{Timeout: c4InfoTimeout}
 
@@ -633,7 +674,7 @@ func (s *AuditSweeper) generateAndCommitC4() error {
 		if probeErr != nil {
 			slog.Warn("C4: failed to probe loganne /producers", "error", probeErr)
 		} else {
-			producerEdges, producerDivergences = parseLoganneProducers(raw, producerValidSources, s.githubOrg)
+			producerEdges, producerDivergences = parseLoganneProducers(raw, producerValidSources, agentNames, s.githubOrg)
 		}
 	} else {
 		slog.Warn("C4: lucos_loganne has no domain in configy; skipping /producers probe")
