@@ -277,15 +277,15 @@ func init() {
 			// Fetch and parse docker-compose.yml.
 			composeContent, err := GitHubFileContentFromBase(base, repo.GitHubToken, repo.Name, "docker-compose.yml", repo.Client, repo.Ref)
 			if err != nil {
-				slog.Warn("Convention check failed", "convention", "env_var_passthrough", "repo", repo.Name, "step", "fetch-compose", "error", err)
+				slog.Warn("Convention check failed", "convention", "env-var-passthrough", "repo", repo.Name, "step", "fetch-compose", "error", err)
 				return ConventionResult{
-					Convention: "env_var_passthrough",
+					Convention: "env-var-passthrough",
 					Err:        fmt.Errorf("error fetching docker-compose.yml: %w", err),
 				}
 			}
 			if composeContent == nil {
 				return ConventionResult{
-					Convention: "env_var_passthrough",
+					Convention: "env-var-passthrough",
 					Pass:       true,
 					Detail:     "docker-compose.yml not found; convention does not apply",
 				}
@@ -293,9 +293,9 @@ func init() {
 
 			var compose envVarsComposeFile
 			if err := yaml.Unmarshal(composeContent, &compose); err != nil {
-				slog.Warn("Convention check failed", "convention", "env_var_passthrough", "repo", repo.Name, "step", "parse-compose", "error", err)
+				slog.Warn("Convention check failed", "convention", "env-var-passthrough", "repo", repo.Name, "step", "parse-compose", "error", err)
 				return ConventionResult{
-					Convention: "env_var_passthrough",
+					Convention: "env-var-passthrough",
 					Pass:       false,
 					Detail:     fmt.Sprintf("Failed to parse docker-compose.yml: %v", err),
 				}
@@ -308,15 +308,15 @@ func init() {
 			// Fetch the repo tree to enumerate source files.
 			tree, err := GitHubRepoTreeFromBase(base, repo.GitHubToken, repo.Name, repo.Client)
 			if err != nil {
-				slog.Warn("Convention check failed", "convention", "env_var_passthrough", "repo", repo.Name, "step", "fetch-tree", "error", err)
+				slog.Warn("Convention check failed", "convention", "env-var-passthrough", "repo", repo.Name, "step", "fetch-tree", "error", err)
 				return ConventionResult{
-					Convention: "env_var_passthrough",
+					Convention: "env-var-passthrough",
 					Err:        fmt.Errorf("error fetching repo tree: %w", err),
 				}
 			}
 			if tree.Truncated {
 				return ConventionResult{
-					Convention: "env_var_passthrough",
+					Convention: "env-var-passthrough",
 					Err:        fmt.Errorf("git tree response was truncated for %s; cannot reliably scan for env var reads", repo.Name),
 				}
 			}
@@ -340,7 +340,7 @@ func init() {
 
 				content, err := GitHubBlobContent(base, repo.GitHubToken, repo.Name, entry.SHA, repo.Client)
 				if err != nil {
-					slog.Warn("Failed to fetch blob", "convention", "env_var_passthrough", "repo", repo.Name, "path", entry.Path, "error", err)
+					slog.Warn("Failed to fetch blob", "convention", "env-var-passthrough", "repo", repo.Name, "path", entry.Path, "error", err)
 					continue
 				}
 
@@ -359,7 +359,7 @@ func init() {
 
 			if len(missing) == 0 {
 				return ConventionResult{
-					Convention: "env_var_passthrough",
+					Convention: "env-var-passthrough",
 					Pass:       true,
 					Detail:     "All env vars read by non-test application code in a scanned language are declared as passthrough in docker-compose.yml",
 				}
@@ -377,7 +377,7 @@ func init() {
 				details = append(details, fmt.Sprintf("%s (first read at %s)", v, missing[v]))
 			}
 			return ConventionResult{
-				Convention: "env_var_passthrough",
+				Convention: "env-var-passthrough",
 				Pass:       false,
 				Detail: fmt.Sprintf(
 					"Env vars read in code but missing from docker-compose.yml passthrough: %s",

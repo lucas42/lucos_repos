@@ -557,3 +557,30 @@ func TestDashboardHandler_HTMLExplicit(t *testing.T) {
 		t.Errorf("expected Vary: Accept, got %q", vary)
 	}
 }
+
+// TestDashboardConventionHeadingsLinkToCatalogue checks that every registered
+// convention's column heading links to a section which exists in docs/conventions.md.
+func TestDashboardConventionHeadingsLinkToCatalogue(t *testing.T) {
+	statuses := map[string]ConventionStatus{}
+	for _, c := range conventions.All() {
+		statuses[c.ID] = ConventionStatus{Pass: true}
+	}
+	data := BuildDashboardData(StatusReport{
+		Repos: map[string]RepoStatus{"lucas42/repo_a": {Conventions: statuses}},
+	})
+	var page strings.Builder
+	if err := dashboardTemplate.Execute(&page, data); err != nil {
+		t.Fatalf("failed to render dashboard: %v", err)
+	}
+	catalogue := conventions.RenderCatalogue()
+
+	for id := range statuses {
+		link := `<a href="https://github.com/lucas42/lucos_repos/blob/main/docs/conventions.md#` + id + `" target="_blank" rel="noopener">` + id + `</a>`
+		if !strings.Contains(page.String(), link) {
+			t.Errorf("no heading link for convention %s", id)
+		}
+		if !strings.Contains(catalogue, "\n## `"+id+"`\n") {
+			t.Errorf("catalogue has no section for convention %s", id)
+		}
+	}
+}

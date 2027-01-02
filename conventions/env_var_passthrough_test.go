@@ -416,6 +416,9 @@ func TestEnvVarPassthrough_NoComposeFile(t *testing.T) {
 		GitHubToken:   "fake-token",
 		GitHubBaseURL: server.URL,
 	})
+	if result.Convention != "env-var-passthrough" {
+		t.Errorf("result recorded under %q, not the registered ID", result.Convention)
+	}
 	if !result.Pass {
 		t.Errorf("expected pass when no docker-compose.yml, got: %s", result.Detail)
 	}
